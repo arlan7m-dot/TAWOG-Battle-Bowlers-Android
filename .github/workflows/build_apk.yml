@@ -7,7 +7,7 @@ on:
 
 jobs:
   build:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-22.04
     steps:
       - uses: actions/checkout@v4
 
@@ -15,6 +15,15 @@ jobs:
         with:
           air-version: "50.2.5.1"
           accept-license: true
+
+      - name: 32-bit libs for aapt
+        run: |
+          sudo dpkg --add-architecture i386
+          sudo apt-get update
+          sudo apt-get install -y libc6-i386 lib32z1 lib32stdc++6
+
+      - name: Check aapt
+        run: file "$AIR_HOME/lib/android/bin/aapt"
 
       - name: Create signing certificate
         run: adt -certificate -validityPeriod 25 -cn BattleBowlers 2048-RSA cert.p12 pass1234
