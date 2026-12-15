@@ -16,18 +16,15 @@ jobs:
           air-version: "50.2.5.1"
           accept-license: true
 
-      - name: Diagnose aapt
-        run: |
-          uname -m
-          file "$AIR_HOME/lib/android/bin/aapt"
-          head -c 300 "$AIR_HOME/lib/android/bin/aapt" | cat -v | head -n 5
-
       - name: Use runner's aapt
         run: |
           AAPT=$(ls -d "$ANDROID_HOME"/build-tools/*/aapt | sort -V | head -n1)
           echo "Using $AAPT"
           printf '#!/bin/sh\nexec "%s" "$@"\n' "$AAPT" > "$AIR_HOME/lib/android/bin/aapt"
           chmod +x "$AIR_HOME/lib/android/bin/aapt"
+
+      - name: Compile touch wrapper
+        run: amxmlc -default-size 600 400 -default-frame-rate 30 -output wrapper.swf BBTouchWrapper.as
 
       - name: Create signing certificate
         run: adt -certificate -validityPeriod 25 -cn BattleBowlers 2048-RSA cert.p12 pass1234
@@ -36,7 +33,7 @@ jobs:
         run: >
           adt -package -target apk-captive-runtime
           -storetype pkcs12 -keystore cert.p12 -storepass pass1234
-          BattleBowlers.apk app.xml battle-bowlers.swf
+          BattleBowlers.apk app.xml wrapper.swf battle-bowlers.swf
 
       - uses: actions/upload-artifact@v4
         with:
