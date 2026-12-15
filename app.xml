@@ -1,4 +1,3 @@
-<?xml version="1.0" encoding="utf-8"?>
 <application xmlns="http://ns.adobe.com/air/application/50.2">
     <id>com.fan.battlebowlers</id>
     <filename>BattleBowlers</filename>
@@ -10,5 +9,8 @@
         <aspectRatio>landscape</aspectRatio>
         <autoOrients>false</autoOrients>
         <renderMode>cpu</renderMode>
+    </initialWindow>
+</application>>
+>
     </initialWindow>
 </application>cation>
