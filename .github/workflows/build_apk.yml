@@ -37,3 +37,8 @@ jobs:
           adt -package -target apk-captive-runtime
           -storetype pkcs12 -keystore cert.p12 -storepass pass1234
           BattleBowlers.apk app.xml battle-bowlers.swf
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: BattleBowlers-apk
+          path: BattleBowlers.apk
