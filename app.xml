@@ -5,10 +5,10 @@
     <name>Battle Bowlers</name>
     <versionNumber>1.0.0</versionNumber>
     <initialWindow>
-        <content>battle-bowlers.swf</content>
+        <content>wrapper.swf</content>
         <fullScreen>true</fullScreen>
         <aspectRatio>landscape</aspectRatio>
         <autoOrients>false</autoOrients>
         <renderMode>cpu</renderMode>
     </initialWindow>
-</application>
+</application>cation>
