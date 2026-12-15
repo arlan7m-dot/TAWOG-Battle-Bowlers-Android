@@ -1,0 +1,31 @@
+name: Build APK
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main, master]
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: joshtynjala/setup-adobe-air-action@v2
+        with:
+          air-version: "50.2.5.1"
+          accept-license: true
+
+      - name: Create signing certificate
+        run: adt -certificate -validityPeriod 25 -cn BattleBowlers 2048-RSA cert.p12 pass1234
+
+      - name: Package APK
+        run: >
+          adt -package -target apk-captive-runtime
+          -storetype pkcs12 -keystore cert.p12 -storepass pass1234
+          BattleBowlers.apk app.xml battle-bowlers.swf
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: BattleBowlers-apk
+          path: BattleBowlers.apk
