@@ -13,13 +13,13 @@ package
     import flash.geom.Matrix;
     import flash.geom.Point;
     import flash.geom.Rectangle;
-    import flash.media.SoundChannel;
     import flash.net.URLRequest;
     import flash.system.ApplicationDomain;
     import flash.text.TextField;
     import flash.text.TextFormat;
     import flash.ui.Multitouch;
     import flash.ui.MultitouchInputMode;
+    import flash.utils.getQualifiedClassName;
     import flash.utils.getTimer;
 
     // Loads battle-bowlers.swf and adds touch controls on top of it.
@@ -36,6 +36,7 @@ package
         private var backLayer:Sprite;
         private var layer:Sprite;
         private var buttons:Vector.<TouchBtn>;
+        private var iconBtns:Vector.<TouchBtn>;
         private var moveStick:FloatStick;
         private var aimStick:FloatStick;
         private var lastSX:Number = 0;
@@ -43,7 +44,7 @@ package
         private var fireDelay:int = 0;
         private var keyHeld:Object = {};
         private var menuInst:Object = null;
-        private var scClass:Object = null;
+        private var gameUp:Boolean = false;
         private var popCls:Class = null;
         private var errField:TextField;
         private var errLog:Object = {};
@@ -129,10 +130,28 @@ package
             // stomp strip
             addBtn(new TouchBtn("SPACE TO STOMP", 32, "strip", 170, 36, ""), 300, B - 24);
 
-            // character icons along the top: key 1 / 2 / 3
-            addBtn(new TouchBtn("1", 49, "icon", 26, 0, "app:/char1.png"), 236, T + 31);
-            addBtn(new TouchBtn("2", 50, "icon", 26, 0, "app:/char2.png"), 300, T + 31);
-            addBtn(new TouchBtn("3", 51, "icon", 26, 0, "app:/char3.png"), 364, T + 31);
+            // character icons under the score counter (top right): key 1 / 2 / 3
+            iconBtns = new Vector.<TouchBtn>();
+            var ib:TouchBtn;
+            ib = new TouchBtn("1", 49, "icon", 22, 0, "app:/char1.png");
+            addBtn(ib, 470, 60);
+            iconBtns.push(ib);
+            ib = new TouchBtn("2", 50, "icon", 22, 0, "app:/char2.png");
+            addBtn(ib, 522, 60);
+            iconBtns.push(ib);
+            ib = new TouchBtn("3", 51, "icon", 22, 0, "app:/char3.png");
+            addBtn(ib, 574, 60);
+            iconBtns.push(ib);
+        }
+
+        // In endless mode the game shows a timer under the score, so the icons go lower.
+        private function placeIcons(endless:Boolean):void
+        {
+            var iy:Number = endless ? 90 : 60;
+            for each (var b:TouchBtn in iconBtns)
+            {
+                b.y = iy;
+            }
         }
 
         private function addBtn(b:TouchBtn, px:Number, py:Number):void
@@ -204,6 +223,10 @@ package
         // Looks for null objects around the card screen so an error can be located.
         private function diagnose():String
         {
+            if (!gameUp)
+            {
+                return "diag: game not started yet";
+            }
             var out:String = "diag: ";
             var dom:ApplicationDomain = loader.contentLoaderInfo.applicationDomain;
             try
@@ -245,44 +268,46 @@ package
             return out;
         }
 
-        // The game keeps its sound channels in static variables and calls .stop() on them
-        // when a screen changes. If Sound.play() ever returns null on Android, one of them
-        // stays null and every later screen change throws error #1009. Keep them valid.
-        private function patchSound():void
+        // ---------- game state ----------
+
+        // The game shows a preloader first and only creates itself (class Gumball) on frame 2.
+        // Touching any game class before that would create its menus too early, before their
+        // pictures are attached, and leave them empty. So wait until the game really runs.
+        private function gameReady():Boolean
         {
+            if (gameUp)
+            {
+                return true;
+            }
             try
             {
-                if (scClass == null)
+                var c:* = loader.content;
+                if (c == null)
                 {
-                    scClass = loader.contentLoaderInfo.applicationDomain.getDefinition("SoundController");
+                    return false;
                 }
-                if (scClass.soundEffectChannel == null)
+                for (var i:int = 0; i < c.numChildren; i++)
                 {
-                    scClass.soundEffectChannel = new SoundChannel();
-                    showLine("[" + lastState + "] fixed empty sfx channel", false);
-                }
-                if (scClass.cueChannel == null)
-                {
-                    scClass.cueChannel = new SoundChannel();
-                    showLine("[" + lastState + "] fixed empty cue channel", false);
-                }
-                if (scClass.songChannel == null)
-                {
-                    scClass.songChannel = new SoundChannel();
-                    showLine("[" + lastState + "] fixed empty song channel", false);
+                    if (getQualifiedClassName(c.getChildAt(i)) == "Gumball")
+                    {
+                        gameUp = true;
+                        return true;
+                    }
                 }
             }
             catch (err:Error)
             {
-                scClass = null;
             }
+            return false;
         }
-
-        // ---------- game state ----------
 
         // current game screen name ("game", "mainMenu", "winScreen", ...) or ""
         private function currentState():String
         {
+            if (!gameUp)
+            {
+                return "";
+            }
             try
             {
                 if (menuInst == null)
@@ -785,12 +810,16 @@ package
                 lastDiag = "";
             }
 
-            patchSound();
+            if (!gameReady())
+            {
+                return;
+            }
 
             var curState:String = currentState();
             if (curState != lastState)
             {
                 lastState = curState;
+                placeIcons(curState == "endless");
                 if (curState == "game" || curState == "endless")
                 {
                     fillT1 = 8;   // extended background only while playing a level
