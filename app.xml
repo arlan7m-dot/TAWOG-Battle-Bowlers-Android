@@ -10,4 +10,11 @@
         <autoOrients>false</autoOrients>
         <renderMode>cpu</renderMode>
     </initialWindow>
+    <icon>
+        <image36x36>icon36.png</image36x36>
+        <image48x48>icon48.png</image48x48>
+        <image72x72>icon72.png</image72x72>
+        <image96x96>icon96.png</image96x96>
+        <image144x144>icon144.png</image144x144>
+    </icon>
 </application>
