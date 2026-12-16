@@ -30,6 +30,8 @@ package
     // Controls are visible only while a level is really being played.
     public class BBTouchWrapper extends Sprite
     {
+        private static const SHOW_STICKS:Boolean = false;  // true = draw the joystick / aim ball under the finger again
+        private static const AIM_LIKE_MOUSE:Boolean = false; // true = aim arrow points AT the finger, false = in the direction the finger moved
         private static const TOP_SAFE:Number = 56; // touches this close to the top belong to the game (pause button)
 
         private var loader:Loader;
@@ -45,6 +47,7 @@ package
         private var keyHeld:Object = {};
         private var menuInst:Object = null;
         private var gameUp:Boolean = false;
+        private var firing:Boolean = false;
         private var popCls:Class = null;
         private var errField:TextField;
         private var errLog:Object = {};
@@ -126,9 +129,11 @@ package
             aimStick = new FloatStick(true);
             aimStick.setRest(R - 130, B - 95); // keeps clear of the Android nav bar
             layer.addChild(aimStick);
+            moveStick.visible = SHOW_STICKS;
+            aimStick.visible = SHOW_STICKS;
 
-            // stomp strip
-            addBtn(new TouchBtn("SPACE TO STOMP", 32, "strip", 170, 36, ""), 300, B - 24);
+            // stomp: invisible button right over the game's own "SPACE TO STOMP" bar in the HUD
+            addBtn(new TouchBtn("", 32, "hud", 190, 36, ""), 105, 379);
 
             // character icons under the score counter (top right): key 1 / 2 / 3
             iconBtns = new Vector.<TouchBtn>();
@@ -519,9 +524,9 @@ package
         // A touch that starts on empty playfield becomes a stick: left half = move, right half = aim.
         private function grab(id:int, sx:Number, sy:Number):Boolean
         {
-            if (sy + marginY < TOP_SAFE)
+            if (sx < 90 && sy < TOP_SAFE)
             {
-                return false; // top strip: game's own buttons (pause, ...)
+                return false; // top-left corner: the game's pause and mute buttons
             }
             var st:FloatStick = (sx < 300) ? moveStick : aimStick;
             if (st.count() == 0)
@@ -530,8 +535,7 @@ package
                 st.begin(sx, sy);
                 if (st == aimStick)
                 {
-                    lastSX = sx;
-                    lastSY = sy;
+                    aimUpdate(sx, sy);
                 }
             }
             return true;
@@ -539,7 +543,7 @@ package
 
         private function onTouchBeginCapture(e:TouchEvent):void
         {
-            if (!layer.visible || isOurButton(e.target))
+            if (firing || !layer.visible || isOurButton(e.target))
             {
                 return;
             }
@@ -548,7 +552,7 @@ package
 
         private function onMouseDownCapture(e:MouseEvent):void
         {
-            if (!layer.visible || isOurButton(e.target))
+            if (firing || !layer.visible || isOurButton(e.target))
             {
                 return;
             }
@@ -752,19 +756,16 @@ package
 
         // ---------- aim stick (right half) ----------
 
-        // The direction from where the finger touched down to where it is now is the throw direction.
+        // While the finger is down the game's aim arrow follows it; lifting the finger throws.
+        //   AIM_LIKE_MOUSE = false: the arrow points the way the finger moved from where it touched down,
+        //                           so every direction works even though the right half is far from the player.
+        //   AIM_LIKE_MOUSE = true : the arrow points at the finger itself, like a mouse cursor.
         private function aimUpdate(sx:Number, sy:Number):void
         {
             lastSX = sx;
             lastSY = sy;
-            var dx:Number = sx - aimStick.ox;
-            var dy:Number = sy - aimStick.oy;
-            var len:Number = Math.sqrt(dx * dx + dy * dy);
-            aimStick.moveKnob(dx, dy);
-            if (len < 8)
-            {
-                return;
-            }
+            aimStick.x = sx;
+            aimStick.y = sy;
             var ptr:* = getPointer();
             if (ptr == null)
             {
@@ -772,8 +773,21 @@ package
             }
             try
             {
-                var p:* = ptr.getPlayerXY();
-                ptr.updateMousePosition(p.x + dx / len * 300, p.y + dy / len * 300);
+                if (AIM_LIKE_MOUSE)
+                {
+                    ptr.updateMousePosition(sx, sy);
+                }
+                else
+                {
+                    var dx:Number = sx - aimStick.ox;
+                    var dy:Number = sy - aimStick.oy;
+                    var len:Number = Math.sqrt(dx * dx + dy * dy);
+                    if (len >= 8)
+                    {
+                        var p:* = ptr.getPlayerXY();
+                        ptr.updateMousePosition(p.x + dx / len * 300, p.y + dy / len * 300);
+                    }
+                }
             }
             catch (err:Error)
             {
@@ -866,7 +880,9 @@ package
                 if (fireDelay == 0)
                 {
                     // the game's own click handler checks that it is active and has balls
+                    firing = true;
                     stage.dispatchEvent(new MouseEvent(MouseEvent.MOUSE_DOWN, true, false, lastSX, lastSY));
+                    firing = false;
                 }
             }
         }
@@ -885,7 +901,9 @@ import flash.text.TextField;
 import flash.text.TextFieldAutoSize;
 import flash.text.TextFormat;
 
-// Floating stick: hint at rest, appears under the finger while touched.
+// Touch marker.
+//   move (left half):  invisible at rest; a ring with a knob appears under the finger while touched.
+//   aim (right half):  a bowling ball that follows the finger; faint hint when idle.
 class FloatStick extends Sprite
 {
     public var ids:Object = {};
@@ -893,17 +911,13 @@ class FloatStick extends Sprite
     public var oy:Number = 0;
     private var restX:Number = 0;
     private var restY:Number = 0;
+    private var restAlpha:Number = 0;
     private var knob:Sprite;
 
     public function FloatStick(isAim:Boolean)
     {
         mouseEnabled = false;
         mouseChildren = false;
-
-        graphics.lineStyle(2, 0xFFFFFF, 0.7);
-        graphics.beginFill(0x000000, 0.25);
-        graphics.drawCircle(0, 0, 52);
-        graphics.endFill();
 
         knob = new Sprite();
         if (isAim)
@@ -921,16 +935,22 @@ class FloatStick extends Sprite
             knob.graphics.beginFill(0xFFFFFF, 0.25);
             knob.graphics.drawCircle(-11, -13, 5);
             knob.graphics.endFill();
+            restAlpha = 0.35;
         }
         else
         {
+            graphics.lineStyle(2, 0xFFFFFF, 0.7);
+            graphics.beginFill(0x000000, 0.25);
+            graphics.drawCircle(0, 0, 52);
+            graphics.endFill();
             knob.graphics.lineStyle(2, 0xFFFFFF, 0.9);
             knob.graphics.beginFill(0xFFFFFF, 0.35);
             knob.graphics.drawCircle(0, 0, 22);
             knob.graphics.endFill();
+            restAlpha = 0;
         }
         addChild(knob);
-        alpha = 0.3;
+        alpha = restAlpha;
     }
 
     public function setRest(px:Number, py:Number):void
@@ -985,7 +1005,7 @@ class FloatStick extends Sprite
         oy = restY;
         knob.x = 0;
         knob.y = 0;
-        alpha = 0.3;
+        alpha = restAlpha;
     }
 }
 
@@ -997,6 +1017,7 @@ class TouchBtn extends Sprite
     public var ids:Object = {};
     private var rad:Number;
     private var labelField:TextField;
+    private var glow:Sprite;
 
     public function TouchBtn(label:String, key:int, kind:String, w:Number, h:Number, iconPath:String)
     {
@@ -1011,6 +1032,20 @@ class TouchBtn extends Sprite
             graphics.beginFill(0x000000, 0.45);
             graphics.drawRoundRect(-w / 2, -h / 2, w, h, 14, 14);
             graphics.endFill();
+        }
+        else if (kind == "hud")
+        {
+            // invisible tap area over a button that the game already draws; lights up while pressed
+            graphics.beginFill(0x000000, 0.01);
+            graphics.drawRoundRect(-w / 2, -h / 2, w, h, 10, 10);
+            graphics.endFill();
+            glow = new Sprite();
+            glow.graphics.beginFill(0xFFFFFF, 0.35);
+            glow.graphics.drawRoundRect(-w / 2, -h / 2, w, h, 10, 10);
+            glow.graphics.endFill();
+            glow.mouseEnabled = false;
+            glow.visible = false;
+            addChild(glow);
         }
         else
         {
@@ -1085,6 +1120,11 @@ class TouchBtn extends Sprite
 
     public function setDown(d:Boolean):void
     {
+        if (kind == "hud")
+        {
+            glow.visible = d;
+            return;
+        }
         scaleX = scaleY = d ? 0.9 : 1;
         alpha = d ? 1 : 0.8;
     }
