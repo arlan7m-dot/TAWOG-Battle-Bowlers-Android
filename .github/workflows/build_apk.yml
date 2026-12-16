@@ -23,14 +23,17 @@ jobs:
           printf '#!/bin/sh\nexec "%s" "$@"\n' "$AAPT" > "$AIR_HOME/lib/android/bin/aapt"
           chmod +x "$AIR_HOME/lib/android/bin/aapt"
 
+      - name: Bump version for each build
+        run: sed -i "s#<versionNumber>.*</versionNumber>#<versionNumber>1.0.${GITHUB_RUN_NUMBER}</versionNumber>#" app.xml
+
       - name: Compile touch wrapper
-        run: amxmlc -default-size 600 400 -default-frame-rate 22 -output wrapper.swf BBTouchWrapper.as
+        run: amxmlc -default-size 600 400 -default-frame-rate 48 -output wrapper.swf BBTouchWrapper.as
 
       - name: Package APK
         run: >
           adt -package -target apk-captive-runtime
           -alias battlebowlers -storetype pkcs12 -keystore cert.p12 -storepass pass1234
-          BattleBowlers.apk app.xml wrapper.swf battle-bowlers.swf
+          BattleBowlers.apk app.xml wrapper.swf battle-bowlers.swf char1.png char2.png char3.png icon36.png icon48.png icon72.png icon96.png icon144.png
 
       - uses: actions/upload-artifact@v4
         with:
